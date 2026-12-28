@@ -179,7 +179,7 @@ public class ContributionAdvanceService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public MemberCreditEntry recordApplied(
-            Cooperative cooperative, Contribution source, Contribution target, BigDecimal amount, UUID actorId) {
+            Cooperative cooperative, String note, Contribution target, BigDecimal amount, UUID actorId) {
         BigDecimal stored = MoneyUtils.scaleForStorage(amount);
         MoneyUtils.assertPositive(stored);
         UUID token = UUID.randomUUID(); // makes the ledger and journal keys of this entry unique
@@ -208,7 +208,7 @@ public class ContributionAdvanceService {
                 .appliedContributionId(target.getId())
                 .ledgerEntryId(ledger.getId())
                 .idempotencyKey(key)
-                .note(appliedNote(source))
+                .note(note)
                 .createdBy(actorId)
                 .build());
     }
@@ -272,8 +272,55 @@ public class ContributionAdvanceService {
                 .build());
     }
 
-    private static String appliedNote(Contribution source) {
+    public static String appliedNote(Contribution source) {
         return "Advance from " + period(source);
+    }
+
+    /** What paid applications carried from a fine payment's extra are noted with. */
+    public static String appliedNote(UUID finePaymentId) {
+        return "Advance from fine payment " + finePaymentId;
+    }
+
+    /** Holds {@code amount} of a fine payment that was above what the fine still owed. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public MemberCreditEntry receiveFromFinePayment(
+            Cooperative cooperative,
+            UUID memberUserId,
+            UUID finePaymentId,
+            LocalDate paymentDate,
+            String reference,
+            BigDecimal amount,
+            UUID actorId) {
+        BigDecimal stored = MoneyUtils.scaleForStorage(amount);
+        MoneyUtils.assertPositive(stored);
+        LedgerEntry ledger = ledgerService.appendApproved(LedgerService.AppendRequest.builder()
+                .cooperativeId(cooperative.getId())
+                .memberUserId(memberUserId)
+                .transactionType(LedgerTransactionType.MEMBER_CREDIT_RECEIVED)
+                .debitAmount(BigDecimal.ZERO)
+                .creditAmount(stored)
+                .currency(cooperative.getCurrency())
+                .transactionDate(paymentDate != null ? paymentDate : ContributionDueDates.today(clock))
+                .reference(reference)
+                .sourceEntityType(LedgerService.SOURCE_MEMBER_CREDIT)
+                .sourceEntityId(finePaymentId)
+                .description("Advance held: fine payment above what the fine owed, for the next contribution")
+                .recordedBy(actorId)
+                .approvedBy(actorId)
+                .idempotencyKey(LedgerService.SOURCE_MEMBER_CREDIT + ":" + finePaymentId + ":FINE_ADVANCE_RECEIVED:v1")
+                .build());
+        return repository.saveAndFlush(MemberCreditEntry.builder()
+                .cooperativeId(cooperative.getId())
+                .memberUserId(memberUserId)
+                .entryType(CreditEntryType.RECEIVED)
+                .purpose(CreditPurpose.ADVANCE_CONTRIBUTION)
+                .amount(stored)
+                .sourceFinePaymentId(finePaymentId)
+                .ledgerEntryId(ledger.getId())
+                .idempotencyKey("ADVANCE-FINE:" + finePaymentId)
+                .note("Fine payment above what the fine owed")
+                .createdBy(actorId)
+                .build());
     }
 
     public static String period(Contribution c) {

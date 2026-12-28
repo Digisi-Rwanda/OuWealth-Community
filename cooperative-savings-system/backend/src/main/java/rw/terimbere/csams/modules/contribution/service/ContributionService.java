@@ -924,7 +924,44 @@ public class ContributionService {
      * Earlier months are never touched: an advance always reduces what comes next.
      */
     private void carryAdvance(Cooperative cooperative, Contribution source, UUID actorId) {
-        UUID memberUserId = source.getMemberUserId();
+        carryAdvance(
+                cooperative,
+                source.getMemberUserId(),
+                java.time.YearMonth.of(source.getYear(), source.getMonth()),
+                source.getPaymentDate(),
+                "ADVANCE " + rw.terimbere.csams.modules.membercredit.ContributionAdvanceService.period(source),
+                rw.terimbere.csams.modules.membercredit.ContributionAdvanceService.appliedNote(source),
+                actorId);
+    }
+
+    /**
+     * Carries a fine payment's extra (already held as advance) into the member's contribution months, starting with the
+     * month the payment was made in. Takes the scheme fund lock first; runs inside the caller's transaction.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void carryFinePaymentAdvance(
+            Cooperative cooperative, UUID memberUserId, UUID finePaymentId, LocalDate paymentDate, UUID actorId) {
+        fundLockService.lockSchemeFund(cooperative.getId());
+        LocalDate date = paymentDate != null ? paymentDate : LocalDate.now();
+        carryAdvance(
+                cooperative,
+                memberUserId,
+                java.time.YearMonth.from(date).minusMonths(1),
+                date,
+                "ADVANCE FINE PAYMENT",
+                rw.terimbere.csams.modules.membercredit.ContributionAdvanceService.appliedNote(finePaymentId),
+                actorId);
+    }
+
+    /** Applies the member's advance to the months after {@code after}, oldest first (see the overload above). */
+    private void carryAdvance(
+            Cooperative cooperative,
+            UUID memberUserId,
+            java.time.YearMonth after,
+            LocalDate sourceDate,
+            String sourceReference,
+            String note,
+            UUID actorId) {
         BigDecimal held = advances.held(cooperative.getId(), memberUserId);
         if (held.signum() <= 0) {
             return;
@@ -932,7 +969,7 @@ public class ContributionService {
         CooperativeMembership membership = membershipRepository
                 .findByCooperativeIdAndUserId(cooperative.getId(), memberUserId)
                 .orElse(null);
-        java.time.YearMonth period = java.time.YearMonth.of(source.getYear(), source.getMonth());
+        java.time.YearMonth period = after;
         for (int i = 0; i < 24 && held.signum() > 0; i++) {
             period = period.plusMonths(1);
             int y = period.getYear();
@@ -984,12 +1021,10 @@ public class ContributionService {
             BigDecimal amount = MoneyUtils.scaleForStorage(held.min(remaining));
             LocalDate date = target.getPaymentDate() != null
                     ? target.getPaymentDate()
-                    : source.getPaymentDate() != null ? source.getPaymentDate() : LocalDate.now();
-            String reference = target.getPaymentReference() != null
-                    ? target.getPaymentReference()
-                    : "ADVANCE " + rw.terimbere.csams.modules.membercredit.ContributionAdvanceService.period(source);
+                    : sourceDate != null ? sourceDate : LocalDate.now();
+            String reference = target.getPaymentReference() != null ? target.getPaymentReference() : sourceReference;
             applyVerifiedPayment(target, amount, date, reference, actorId, cooperative.getCurrency());
-            advances.recordApplied(cooperative, source, target, amount, actorId);
+            advances.recordApplied(cooperative, note, target, amount, actorId);
             held = held.subtract(amount);
         }
     }

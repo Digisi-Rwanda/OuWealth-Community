@@ -2008,7 +2008,8 @@
       "confirmApproveMessage": "Emera maze ushyireho ku mafaranga y'ihane n'ibitabo?",
       "confirmRejectTitle": "Anga uku kwishyura?",
       "confirmRejectMessage": "Anga uku kwishyura? Amafaranga asigaye ntihinduka.",
-      "viewEvidence": "Reba icyemezo"
+      "viewEvidence": "Reba icyemezo",
+      "extraToContribution": "{{amount}} birenze igihano: bibikiwe umunyamuryango, bizakurwa ku musanzu we ukurikira"
     },
     "workflowBanner": "Abanyamuryango babanza gutanga amakuru y'ubwishyu. Ubwishyu bwemejwe gusa ni bwo bwandika ko amahane yishyuwe kandi bukongera amafaranga y'ikimina ahari.",
     "summary": {

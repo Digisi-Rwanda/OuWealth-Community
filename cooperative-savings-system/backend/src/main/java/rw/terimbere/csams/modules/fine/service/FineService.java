@@ -93,6 +93,8 @@ public class FineService {
     private final AuditService auditService;
     private final NotificationFacade notificationFacade;
     private final ContributionObligationService obligationService;
+    private final rw.terimbere.csams.modules.contribution.service.ContributionService contributionService;
+    private final rw.terimbere.csams.modules.membercredit.ContributionAdvanceService advances;
     private final Clock clock;
     private final TransactionTemplate transactionTemplate;
 
@@ -570,9 +572,10 @@ public class FineService {
                         ? BigDecimal.ZERO
                         : finePaymentRepository.sumPendingAmountByFineId(fineId));
         BigDecimal available = MoneyUtils.scaleForStorage(outstanding.subtract(pending));
-        if (amount.compareTo(available) > 0) {
-            throw new BusinessException("Payment amount exceeds outstanding fine balance");
+        if (available.signum() <= 0) {
+            throw new BusinessException("Payments already submitted cover this fine");
         }
+        // an amount above what the fine owes is allowed: on approval the extra is kept for the member as an advance
 
         if (request.getPaymentMethod() == null) {
             throw new ValidationException("paymentMethod is required");
@@ -642,11 +645,14 @@ public class FineService {
             throw new BusinessException("Cannot approve payment for fine in status " + fine.getStatus());
         }
 
-        BigDecimal amount = MoneyUtils.scaleForStorage(payment.getAmount());
+        BigDecimal received = MoneyUtils.scaleForStorage(payment.getAmount());
         BigDecimal outstanding = MoneyUtils.scaleForStorage(fine.getOutstandingAmount());
-        if (amount.compareTo(outstanding) > 0) {
-            throw new BusinessException("Payment amount exceeds outstanding fine balance");
+        if (outstanding.signum() <= 0) {
+            throw new BusinessException("This fine is already fully paid");
         }
+        // the fine takes what it still owes; anything above is held for the member and pays their next contribution
+        BigDecimal amount = received.min(outstanding);
+        BigDecimal extra = MoneyUtils.scaleForStorage(received.subtract(amount));
 
         payment.setStatus(FinePaymentStatus.APPROVED);
         payment.setReviewedBy(principal.getId());
@@ -678,6 +684,19 @@ public class FineService {
                 .idempotencyKey(LedgerService.finePaymentKey(payment.getId()))
                 .build());
 
+        if (extra.signum() > 0) {
+            advances.receiveFromFinePayment(
+                    cooperative,
+                    fine.getMemberUserId(),
+                    payment.getId(),
+                    payment.getPaymentDate(),
+                    payment.getPaymentReference(),
+                    extra,
+                    principal.getId());
+            contributionService.carryFinePaymentAdvance(
+                    cooperative, fine.getMemberUserId(), payment.getId(), payment.getPaymentDate(), principal.getId());
+        }
+
         auditService.record(
                 principal.getId(),
                 cooperativeId,
@@ -685,7 +704,7 @@ public class FineService {
                 "FinePayment",
                 payment.getId(),
                 "{\"status\":\"PENDING\"}",
-                "{\"status\":\"APPROVED\"}",
+                "{\"status\":\"APPROVED\",\"toFine\":\"" + amount + "\",\"advance\":\"" + extra + "\"}",
                 clientIp(httpRequest),
                 userAgent(httpRequest));
         return toPaymentResponse(payment, cooperative.getCurrency());

@@ -105,10 +105,10 @@ describe('finePaymentSchema', () => {
     expect(await firstMessage(finePaymentSchema(1000), payment())).toBeNull()
   })
 
-  it('rejects zero, over-precise and above-outstanding amounts', async () => {
+  it('rejects zero and over-precise amounts, and accepts more than the fine owes (the extra is an advance)', async () => {
     expect(await firstMessage(finePaymentSchema(5000), payment({ amount: '0' }))).toBe('Amount must be greater than 0')
     expect(await firstMessage(finePaymentSchema(5000), payment({ amount: '0.001' }))).toBe('Amount must be at least 0.01')
-    expect(await firstMessage(finePaymentSchema(500), payment({ amount: '1000' }))).toBe('Amount cannot exceed outstanding')
+    expect(await firstMessage(finePaymentSchema(500), payment({ amount: '1000' }))).toBeNull()
   })
 
   it('requires a real, non-future payment date', async () => {

@@ -2008,7 +2008,8 @@
       "confirmApproveMessage": "Approve and apply this payment to the fine balance and ledger?",
       "confirmRejectTitle": "Reject this payment?",
       "confirmRejectMessage": "Reject this payment? The fine outstanding balance will not change.",
-      "viewEvidence": "View evidence"
+      "viewEvidence": "View evidence",
+      "extraToContribution": "{{amount}} above the fine: kept for the member and taken off their next contribution"
     },
     "workflowBanner": "Members submit payment details first. Only approved payments mark fines as paid and increase available Saving Scheme funds.",
     "summary": {

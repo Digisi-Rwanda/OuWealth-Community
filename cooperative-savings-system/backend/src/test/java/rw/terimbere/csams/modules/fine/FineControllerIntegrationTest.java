@@ -329,10 +329,10 @@ class FineControllerIntegrationTest {
     }
 
     @Test
-    void paymentCannotExceedOutstanding() throws Exception {
+    void paymentAboveTheFine_paysTheFineAndTheExtraGoesToTheNextContribution() throws Exception {
         UUID fineId = createManualFine(100.0000);
 
-        mockMvc.perform(post("/api/v1/cooperatives/" + cooperativeId + "/fines/" + fineId + "/payments")
+        MvcResult submit = mockMvc.perform(post("/api/v1/cooperatives/" + cooperativeId + "/fines/" + fineId + "/payments")
                         .header("Authorization", "Bearer " + superAdminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -342,7 +342,38 @@ class FineControllerIntegrationTest {
                                   "paymentMethod": "CASH"
                                 }
                                 """))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isOk())
+                .andReturn();
+        UUID paymentId = UUID.fromString(objectMapper
+                .readTree(submit.getResponse().getContentAsString()).path("data").path("id").asText());
+        mockMvc.perform(post("/api/v1/cooperatives/" + cooperativeId + "/fines/" + fineId + "/payments/" + paymentId + "/approve")
+                        .header("Authorization", "Bearer " + superAdminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+
+        Fine after = fineRepository.findById(fineId).orElseThrow();
+        assertThat(after.getStatus()).isEqualTo(FineStatus.PAID);
+        assertThat(after.getPaidAmount()).isEqualByComparingTo("100.0000");
+        BigDecimal fineLedger = ledgerEntryRepository.findAll().stream()
+                .filter(e -> e.getCooperativeId().equals(cooperativeId))
+                .filter(e -> e.getTransactionType() == LedgerTransactionType.FINE_PAYMENT)
+                .map(e -> e.getCreditAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertThat(fineLedger).as("only the fine is fine income").isEqualByComparingTo("100");
+        BigDecimal held = ledgerEntryRepository.findAll().stream()
+                .filter(e -> e.getCooperativeId().equals(cooperativeId))
+                .filter(e -> e.getTransactionType() == LedgerTransactionType.MEMBER_CREDIT_RECEIVED)
+                .map(e -> e.getCreditAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertThat(held).as("the extra is member credit").isEqualByComparingTo("50");
+
+        // the extra pays part of the member's August 2026 contribution
+        Contribution august = contributionRepository
+                .findByCooperativeIdAndMemberUserIdAndYearAndMonth(cooperativeId, memberUserId, 2026, 8)
+                .orElseThrow();
+        assertThat(august.getPaidAmount()).isEqualByComparingTo("50.0000");
+        assertThat(august.getStatus()).isEqualTo(ContributionStatus.PARTIALLY_PAID);
     }
 
     @Test
