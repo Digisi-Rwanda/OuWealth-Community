@@ -27,6 +27,5 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          grep -E "^\[ERROR\] .*(COMPILATION|\.java:\[)" mvn.log | head -30 | while IFS= read -r l; do echo "::error title=compile::${l//::/ }"; done
-          grep -E "^\[ERROR\] +[A-Za-z]+.*(Test|IT)\.[A-Za-z0-9_]+:[0-9]+ " mvn.log | head -40 | while IFS= read -r l; do echo "::error title=test::${l//::/ }"; done
-          grep -E "Tests run:.*Fail" mvn.log | tail -1 | while IFS= read -r l; do echo "::error title=summary::$l"; done
+          grep -E "Tests run:|FAIL|ERROR|Caused by|expected|but was" mvn.log | grep -v "Tests run: [0-9]*, Failures: 0, Errors: 0" | head -60 | while IFS= read -r l; do echo "::error title=mvn::${l//::/ }"; done
+          tail -15 mvn.log | while IFS= read -r l; do echo "::error title=tail::${l//::/ }"; done
