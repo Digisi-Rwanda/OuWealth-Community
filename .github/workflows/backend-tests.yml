@@ -14,11 +14,19 @@ jobs:
       run:
         working-directory: cooperative-savings-system/backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
       - name: Run tests
-        run: mvn -B test
+        run: mvn -B -fae test 2>&1 | tee mvn.log
+        shell: bash -o pipefail {0}
+      - name: Report failures
+        if: failure()
+        shell: bash
+        run: |
+          grep -E "^\[ERROR\] .*(COMPILATION|\.java:\[)" mvn.log | head -30 | while IFS= read -r l; do echo "::error title=compile::${l//::/ }"; done
+          grep -E "^\[ERROR\] +[A-Za-z]+.*(Test|IT)\.[A-Za-z0-9_]+:[0-9]+ " mvn.log | head -40 | while IFS= read -r l; do echo "::error title=test::${l//::/ }"; done
+          grep -E "Tests run:.*Fail" mvn.log | tail -1 | while IFS= read -r l; do echo "::error title=summary::$l"; done
