@@ -44,6 +44,8 @@ class ContributionAdvanceIntegrationTest {
         fixtures = new SchemeFixtures(mockMvc, objectMapper, jdbc);
         scheme = fixtures.scheme("ACCUMULATING");
         member = scheme.memberA().id();
+        // one share: the monthly contribution is 1,000
+        jdbc.update("update cooperative_memberships set share_count = 1 where cooperative_id = ? and user_id = ?", scheme.id(), member);
     }
 
     @Test

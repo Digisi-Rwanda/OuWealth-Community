@@ -883,6 +883,10 @@ public class ContributionService {
                 : contribution.getExpectedAmount() != null
                         ? MoneyUtils.scaleForStorage(contribution.getExpectedAmount())
                         : MoneyUtils.scaleForStorage(expectedDefault == null ? BigDecimal.ZERO : expectedDefault);
+        if (expected.signum() <= 0) {
+            // a member with no shares has no monthly amount: what they pay is recorded as it is, as before
+            return zero;
+        }
         BigDecimal excess = MoneyUtils.scaleForStorage(requested.subtract(expected).max(BigDecimal.ZERO));
         if (excess.signum() > 0) {
             line.setPaidAmount(expected);
@@ -945,6 +949,9 @@ public class ContributionService {
                     return;
                 }
                 BigDecimal expected = expectedAmountFor(cooperative, membership);
+                if (expected == null || expected.signum() <= 0) {
+                    return; // nothing is due in later months: the advance stays held for the member
+                }
                 contributionRepository.saveAndFlush(withSnapshot(Contribution.builder()
                         .cooperativeId(cooperative.getId())
                         .memberUserId(memberUserId)
