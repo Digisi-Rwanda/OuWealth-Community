@@ -43,7 +43,9 @@ public class ContributionAdvanceService {
         BigDecimal sum = BigDecimal.ZERO;
         for (MemberCreditEntry e : repository.findByCooperativeIdAndMemberUserIdOrderByCreatedAtAscIdAsc(cooperativeId, memberUserId)) {
             if (e.getPurpose() == CreditPurpose.ADVANCE_CONTRIBUTION) {
-                sum = e.getEntryType() == CreditEntryType.RECEIVED ? sum.add(e.getAmount()) : sum.subtract(e.getAmount());
+                sum = e.getEntryType() == CreditEntryType.RECEIVED || e.getEntryType() == CreditEntryType.APPLY_REVERSED
+                        ? sum.add(e.getAmount())
+                        : sum.subtract(e.getAmount());
             }
         }
         return MoneyUtils.scaleForStorage(sum.max(BigDecimal.ZERO));
@@ -75,11 +77,16 @@ public class ContributionAdvanceService {
         }
         BigDecimal sum = BigDecimal.ZERO;
         for (MemberCreditEntry e : repository.findByAppliedContributionId(contributionId)) {
-            if (e.getEntryType() == CreditEntryType.APPLIED && e.getPurpose() == CreditPurpose.ADVANCE_CONTRIBUTION) {
+            if (e.getPurpose() != CreditPurpose.ADVANCE_CONTRIBUTION) {
+                continue;
+            }
+            if (e.getEntryType() == CreditEntryType.APPLIED) {
                 sum = sum.add(e.getAmount());
+            } else if (e.getEntryType() == CreditEntryType.APPLY_REVERSED) {
+                sum = sum.subtract(e.getAmount());
             }
         }
-        return MoneyUtils.scaleForStorage(sum);
+        return MoneyUtils.scaleForStorage(sum.max(BigDecimal.ZERO));
     }
 
     /** Holds {@code amount} paid on {@code source} above what its month needs. */
@@ -171,7 +178,8 @@ public class ContributionAdvanceService {
      * target's paid amount through the ordinary contribution path (which credits the ledger for it).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public MemberCreditEntry recordApplied(Cooperative cooperative, Contribution target, BigDecimal amount, UUID actorId) {
+    public MemberCreditEntry recordApplied(
+            Cooperative cooperative, Contribution source, Contribution target, BigDecimal amount, UUID actorId) {
         BigDecimal stored = MoneyUtils.scaleForStorage(amount);
         MoneyUtils.assertPositive(stored);
         UUID token = UUID.randomUUID(); // makes the ledger and journal keys of this entry unique
@@ -200,9 +208,72 @@ public class ContributionAdvanceService {
                 .appliedContributionId(target.getId())
                 .ledgerEntryId(ledger.getId())
                 .idempotencyKey(key)
-                .note("Advance from an earlier month")
+                .note(appliedNote(source))
                 .createdBy(actorId)
                 .build());
+    }
+
+    /**
+     * The applications made from {@code source}'s advance that are not taken back yet (identified by their note, which
+     * names the month the advance came from).
+     */
+    @Transactional(readOnly = true)
+    public List<MemberCreditEntry> openApplicationsFrom(Contribution source) {
+        List<MemberCreditEntry> all = repository.findByCooperativeIdAndMemberUserIdOrderByCreatedAtAscIdAsc(
+                source.getCooperativeId(), source.getMemberUserId());
+        Set<UUID> undone = new HashSet<>();
+        for (MemberCreditEntry e : all) {
+            if (e.getEntryType() == CreditEntryType.APPLY_REVERSED && e.getReversesEntryId() != null) {
+                undone.add(e.getReversesEntryId());
+            }
+        }
+        String note = appliedNote(source);
+        return all.stream()
+                .filter(e -> e.getEntryType() == CreditEntryType.APPLIED
+                        && e.getPurpose() == CreditPurpose.ADVANCE_CONTRIBUTION
+                        && note.equals(e.getNote())
+                        && !undone.contains(e.getId()))
+                .toList();
+    }
+
+    /**
+     * Gives an application back to the member's balance: the caller has already lowered the target month's paid amount
+     * through the ordinary contribution path (which reverses that much of its ledger credit).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public MemberCreditEntry reverseApplication(Cooperative cooperative, Contribution target, MemberCreditEntry applied, UUID actorId) {
+        LedgerEntry ledger = ledgerService.appendApproved(LedgerService.AppendRequest.builder()
+                .cooperativeId(cooperative.getId())
+                .memberUserId(target.getMemberUserId())
+                .transactionType(LedgerTransactionType.MEMBER_CREDIT_RECEIVED)
+                .debitAmount(BigDecimal.ZERO)
+                .creditAmount(applied.getAmount())
+                .currency(cooperative.getCurrency())
+                .transactionDate(ContributionDueDates.today(clock))
+                .sourceEntityType(LedgerService.SOURCE_MEMBER_CREDIT)
+                .sourceEntityId(target.getId())
+                .description("Advance taken back from the " + period(target) + " contribution (the month it came from was corrected)")
+                .recordedBy(actorId)
+                .approvedBy(actorId)
+                .reversesEntryId(applied.getLedgerEntryId())
+                .idempotencyKey(LedgerService.SOURCE_MEMBER_CREDIT + ":" + applied.getId() + ":ADVANCE_APPLY_REVERSED:v1")
+                .build());
+        return repository.saveAndFlush(MemberCreditEntry.builder()
+                .cooperativeId(cooperative.getId())
+                .memberUserId(target.getMemberUserId())
+                .entryType(CreditEntryType.APPLY_REVERSED)
+                .purpose(CreditPurpose.ADVANCE_CONTRIBUTION)
+                .amount(applied.getAmount())
+                .appliedContributionId(target.getId())
+                .reversesEntryId(applied.getId())
+                .ledgerEntryId(ledger.getId())
+                .note("Taken back: " + applied.getNote())
+                .createdBy(actorId)
+                .build());
+    }
+
+    private static String appliedNote(Contribution source) {
+        return "Advance from " + period(source);
     }
 
     public static String period(Contribution c) {

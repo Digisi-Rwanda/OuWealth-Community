@@ -43,4 +43,15 @@ ALTER TABLE member_credit_entries ADD CONSTRAINT chk_member_credit_shape CHECK (
         AND reverses_entry_id IS NOT NULL
         AND ((source_payment_id IS NOT NULL AND source_contribution_id IS NULL)
              OR (source_payment_id IS NULL AND source_contribution_id IS NOT NULL)))
+    -- an advance that paid a later month taken back (the month it came from was corrected): names that month's row
+    -- and the APPLIED entry it undoes
+    OR (entry_type = 'APPLY_REVERSED'
+        AND purpose = 'ADVANCE_CONTRIBUTION'
+        AND source_payment_id IS NULL AND source_allocation_id IS NULL AND source_contribution_id IS NULL
+        AND applied_contribution_id IS NOT NULL AND applied_loan_repayment_id IS NULL
+        AND reverses_entry_id IS NOT NULL)
 );
+
+ALTER TABLE member_credit_entries DROP CONSTRAINT chk_member_credit_type;
+ALTER TABLE member_credit_entries ADD CONSTRAINT chk_member_credit_type
+    CHECK (entry_type IN ('RECEIVED', 'APPLIED', 'RECEIPT_REVERSED', 'APPLY_REVERSED'));

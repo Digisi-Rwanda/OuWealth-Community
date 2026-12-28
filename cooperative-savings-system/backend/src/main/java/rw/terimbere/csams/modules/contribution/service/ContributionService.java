@@ -876,7 +876,7 @@ public class ContributionService {
                     MoneyUtils.scale(broughtForward).toPlainString() + " of the "
                             + rw.terimbere.csams.modules.membercredit.ContributionAdvanceService.period(contribution)
                             + " contribution was paid from the member's advance of an earlier month, so the amount"
-                            + " cannot be lower than that");
+                            + " cannot be lower than that; correct the month the extra was paid in instead");
         }
         BigDecimal expected = line.getExpectedAmount() != null
                 ? MoneyUtils.scaleForStorage(line.getExpectedAmount())
@@ -906,11 +906,7 @@ public class ContributionService {
         } else if (cmp < 0) {
             BigDecimal held = advances.held(cooperative.getId(), row.getMemberUserId());
             if (held.compareTo(recorded) < 0) {
-                throw new BusinessException(
-                        "ADVANCE_ALREADY_CARRIED",
-                        "The extra paid in "
-                                + rw.terimbere.csams.modules.membercredit.ContributionAdvanceService.period(row)
-                                + " was already used to pay the following month, so it cannot be lowered now");
+                takeBackAdvance(cooperative, row, recorded.subtract(held), actorId);
             }
             advances.reverseAll(cooperative, row, actorId);
             if (excess.signum() > 0) {
@@ -993,8 +989,60 @@ public class ContributionService {
                     ? target.getPaymentReference()
                     : "ADVANCE " + rw.terimbere.csams.modules.membercredit.ContributionAdvanceService.period(source);
             applyVerifiedPayment(target, amount, date, reference, actorId, cooperative.getCurrency());
-            advances.recordApplied(cooperative, target, amount, actorId);
+            advances.recordApplied(cooperative, source, target, amount, actorId);
             held = held.subtract(amount);
+        }
+    }
+
+    /**
+     * The month {@code source} was corrected to less than before, but its extra already paid later months: take back from
+     * those months, the latest first, at least {@code needed}. Their paid amounts go down by what the advance had paid,
+     * and the money returns to the member's balance (to be carried again from the corrected amount).
+     */
+    private void takeBackAdvance(Cooperative cooperative, Contribution source, BigDecimal needed, UUID actorId) {
+        List<rw.terimbere.csams.modules.membercredit.MemberCreditEntry> applications =
+                new ArrayList<>(advances.openApplicationsFrom(source));
+        Map<UUID, Contribution> targets = new java.util.HashMap<>();
+        for (var application : applications) {
+            contributionRepository
+                    .findByIdAndCooperativeIdForUpdate(application.getAppliedContributionId(), cooperative.getId())
+                    .ifPresent(c -> targets.put(c.getId(), c));
+        }
+        applications.removeIf(a -> !targets.containsKey(a.getAppliedContributionId()));
+        applications.sort(Comparator
+                .comparing((rw.terimbere.csams.modules.membercredit.MemberCreditEntry a) -> {
+                    Contribution c = targets.get(a.getAppliedContributionId());
+                    return c.getYear() * 100 + c.getMonth();
+                })
+                .reversed());
+        BigDecimal left = needed;
+        for (var application : applications) {
+            if (left.signum() <= 0) {
+                break;
+            }
+            Contribution target = targets.get(application.getAppliedContributionId());
+            BigDecimal before = MoneyUtils.scaleForStorage(
+                    target.getPaidAmount() == null ? BigDecimal.ZERO : target.getPaidAmount());
+            BigDecimal after = MoneyUtils.scaleForStorage(before.subtract(application.getAmount()).max(BigDecimal.ZERO));
+            BigDecimal expected = MoneyUtils.scaleForStorage(
+                    target.getExpectedAmount() == null ? BigDecimal.ZERO : target.getExpectedAmount());
+            target.setPaidAmount(after);
+            target.setOutstandingAmount(MoneyUtils.scaleForStorage(expected.subtract(after).max(BigDecimal.ZERO)));
+            if (target.getStatus() != ContributionStatus.WAIVED && target.getStatus() != ContributionStatus.CANCELLED) {
+                target.setStatus(deriveStatus(expected, after));
+            }
+            requireDistributionsCovered(target, before);
+            Contribution saved = contributionRepository.saveAndFlush(target);
+            syncLedger(saved, actorId, cooperative.getCurrency());
+            advances.reverseApplication(cooperative, saved, application, actorId);
+            left = left.subtract(application.getAmount());
+        }
+        if (left.signum() > 0) {
+            throw new BusinessException(
+                    "ADVANCE_ALREADY_CARRIED",
+                    "The extra paid in "
+                            + rw.terimbere.csams.modules.membercredit.ContributionAdvanceService.period(source)
+                            + " was already used elsewhere and cannot be taken back automatically");
         }
     }
 

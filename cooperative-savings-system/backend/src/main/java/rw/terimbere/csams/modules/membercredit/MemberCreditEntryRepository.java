@@ -33,6 +33,7 @@ public interface MemberCreditEntryRepository extends JpaRepository<MemberCreditE
     /** Credit applied to the contributions bound to one rotation period (verified money that reached them). */
     @Query("select e from MemberCreditEntry e where e.cooperativeId = :cooperativeId"
             + " and e.entryType = rw.terimbere.csams.modules.membercredit.CreditEntryType.APPLIED"
+            + " and not exists (select r.id from MemberCreditEntry r where r.reversesEntryId = e.id)"
             + " and e.appliedContributionId in (select c.id from Contribution c"
             + " where c.cooperativeId = :cooperativeId and c.rotationPeriodId = :periodId)")
     List<MemberCreditEntry> findAppliedToPeriod(@Param("cooperativeId") UUID cooperativeId, @Param("periodId") UUID periodId);
@@ -40,6 +41,7 @@ public interface MemberCreditEntryRepository extends JpaRepository<MemberCreditE
     /** Credit applied to any rotation-bound contribution of the scheme. */
     @Query("select e from MemberCreditEntry e where e.cooperativeId = :cooperativeId"
             + " and e.entryType = rw.terimbere.csams.modules.membercredit.CreditEntryType.APPLIED"
+            + " and not exists (select r.id from MemberCreditEntry r where r.reversesEntryId = e.id)"
             + " and e.appliedContributionId in (select c.id from Contribution c"
             + " where c.cooperativeId = :cooperativeId and c.rotationPeriodId is not null)")
     List<MemberCreditEntry> findAppliedToRotationBound(@Param("cooperativeId") UUID cooperativeId);

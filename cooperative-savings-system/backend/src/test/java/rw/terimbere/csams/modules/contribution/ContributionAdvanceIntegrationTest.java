@@ -75,9 +75,35 @@ class ContributionAdvanceIntegrationTest {
                 .andExpect(jsonPath("$.data[?(@.memberUserId=='" + member + "')].advanceBroughtForward").value(1000.0));
         save(2026, 4, "400").andExpect(status().is4xxClientError());
 
-        // the extra was already used, so March cannot be lowered any more
-        save(2026, 3, "1000").andExpect(status().is4xxClientError());
-        assertThat(paid(2026, 3)).isEqualByComparingTo("1000");
+    }
+
+    @Test
+    void correctingTheMonthTheExtraWasPaidInTakesItBackFromTheLaterMonths() throws Exception {
+        // a typo: 7,000 instead of 1,000 pays April to September
+        save(2026, 3, "7000").andExpect(status().isOk());
+        assertThat(paid(2026, 9)).isEqualByComparingTo("1000");
+
+        // corrected to 2,500: only April and half of May stay paid by the advance
+        save(2026, 3, "2500")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].advanceCarriedForward").value(1500.0));
+        assertThat(paid(2026, 4)).isEqualByComparingTo("1000");
+        assertThat(paid(2026, 5)).isEqualByComparingTo("500");
+        assertThat(paid(2026, 6)).isEqualByComparingTo("0");
+        assertThat(paid(2026, 9)).isEqualByComparingTo("0");
+        assertThat(statusOf(2026, 6)).isEqualTo("PENDING");
+
+        // corrected to exactly the month: nothing is carried any more
+        save(2026, 3, "1000").andExpect(status().isOk());
+        assertThat(paid(2026, 4)).isEqualByComparingTo("0");
+        assertThat(paid(2026, 5)).isEqualByComparingTo("0");
+        assertThat(ledger("REGULAR_CONTRIBUTION")).as("only March's 1,000 is a contribution").isEqualByComparingTo("1000");
+        assertThat(jdbc.queryForObject(
+                        "select coalesce(sum(case when entry_type in ('RECEIVED','APPLY_REVERSED') then amount else -amount end), 0)"
+                                + " from member_credit_entries where cooperative_id = ? and member_user_id = ?",
+                        BigDecimal.class, scheme.id(), member))
+                .as("nothing left held for the member")
+                .isEqualByComparingTo("0");
     }
 
     @Test

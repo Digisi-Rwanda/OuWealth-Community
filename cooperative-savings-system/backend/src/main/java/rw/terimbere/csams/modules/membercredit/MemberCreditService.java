@@ -378,7 +378,8 @@ public class MemberCreditService {
         BigDecimal received = nz(repository.sumByType(cooperativeId, CreditEntryType.RECEIVED));
         BigDecimal applied = nz(repository.sumByType(cooperativeId, CreditEntryType.APPLIED));
         BigDecimal reversed = nz(repository.sumByType(cooperativeId, CreditEntryType.RECEIPT_REVERSED));
-        return MoneyUtils.scaleForStorage(received.subtract(applied).subtract(reversed));
+        BigDecimal givenBack = nz(repository.sumByType(cooperativeId, CreditEntryType.APPLY_REVERSED));
+        return MoneyUtils.scaleForStorage(received.subtract(applied).subtract(reversed).add(givenBack));
     }
 
     /** The unspent balance of one member's credit bucket. */
@@ -483,7 +484,9 @@ public class MemberCreditService {
     }
 
     private static BigDecimal signed(MemberCreditEntry e) {
-        return e.getEntryType() == CreditEntryType.RECEIVED ? e.getAmount() : e.getAmount().negate();
+        return e.getEntryType() == CreditEntryType.RECEIVED || e.getEntryType() == CreditEntryType.APPLY_REVERSED
+                ? e.getAmount()
+                : e.getAmount().negate();
     }
 
     private static BigDecimal nz(BigDecimal value) {
