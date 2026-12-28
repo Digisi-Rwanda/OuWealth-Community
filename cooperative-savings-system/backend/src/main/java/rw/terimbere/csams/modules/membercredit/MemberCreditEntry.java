@@ -61,6 +61,10 @@ public class MemberCreditEntry extends BaseEntity {
     @Column(name = "source_contribution_id", updatable = false)
     private UUID sourceContributionId;
 
+    /** RECEIVED of an advance: the fine payment that was above what the fine still owed. */
+    @Column(name = "source_fine_payment_id", updatable = false)
+    private UUID sourceFinePaymentId;
+
     @Column(name = "applied_contribution_id", updatable = false)
     private UUID appliedContributionId;
 

@@ -153,15 +153,16 @@ export const finePaymentDefaults: FinePaymentFormValues = {
   evidenceFileKey: '',
 }
 
+/**
+ * A fine payment may be above what the fine owes: the fine takes what it needs and the extra is kept for the member and
+ * taken off their next contribution (shown under the amount field).
+ */
 export function finePaymentSchema(
-  outstanding?: number | null,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _outstanding?: number | null,
 ): yup.ObjectSchema<FinePaymentFormValues> {
   return yup.object({
-    amount: positiveMoney.test('max-outstanding', 'Amount cannot exceed outstanding', (v) => {
-      if (!v) return false
-      if (outstanding == null || Number.isNaN(outstanding)) return true
-      return Number(v) <= outstanding
-    }),
+    amount: positiveMoney,
     paymentDate: dateField({ label: 'Payment date' }),
     paymentMethod: yup
       .mixed<FinePaymentMethod>()

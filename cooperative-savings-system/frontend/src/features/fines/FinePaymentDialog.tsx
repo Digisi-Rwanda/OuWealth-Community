@@ -31,6 +31,7 @@ import {
   type FinePaymentFormValues,
 } from './fineFormSchemas'
 import { MoneyField } from '@/shared/components/MoneyField'
+import { formatMoney } from '@/shared/utils/formatMoney'
 
 interface FinePaymentDialogProps {
   open: boolean
@@ -70,6 +71,11 @@ export function FinePaymentDialog({
 
   const paymentMethod = watch('paymentMethod')
   const evidenceKey = watch('evidenceFileKey')
+  const amountInput = watch('amount')
+  const extra =
+    outstanding != null && !Number.isNaN(outstanding)
+      ? Number(String(amountInput ?? '').replace(/[,\s]/g, '')) - outstanding
+      : 0
 
   useEffect(() => {
     if (open) {
@@ -113,7 +119,12 @@ export function FinePaymentDialog({
             <MoneyField
               label={t('fines.payment.amount')}
               error={Boolean(errors.amount)}
-              helperText={errors.amount?.message || maxHint}
+              helperText={
+                errors.amount?.message ||
+                (extra > 0
+                  ? t('fines.payment.extraToContribution', { amount: formatMoney(extra) })
+                  : maxHint)
+              }
               {...register('amount')}
               fullWidth
               autoFocus
