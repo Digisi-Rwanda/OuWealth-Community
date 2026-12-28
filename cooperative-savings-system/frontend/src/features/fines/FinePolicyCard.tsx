@@ -10,7 +10,7 @@ import { fetchFineSettings, updateFineSettings } from '@/shared/api/fineSettings
 
 /**
  * Late-contribution policy beyond a flat fine: penalties by bands of days late (e.g. 1-5 days 2,000; 6-15 days 5,000),
- * charged per share, and conversion of a contribution left unpaid too long into a monthly charge (e.g. after 30 days,
+ * always charged per share, and conversion of a contribution left unpaid too long into a monthly charge (e.g. after 30 days,
  * 2% a month on what is still unpaid).
  */
 export function FinePolicyCard({ cooperativeId }: { cooperativeId: string }) {
@@ -21,7 +21,6 @@ export function FinePolicyCard({ cooperativeId }: { cooperativeId: string }) {
   const query = useQuery({ queryKey: ['fine-settings', cooperativeId], queryFn: () => fetchFineSettings(cooperativeId) })
   const [banded, setBanded] = useState(false)
   const [bands, setBands] = useState('')
-  const [perShare, setPerShare] = useState(false)
   const [days, setDays] = useState('')
   const [rate, setRate] = useState('')
   const [term, setTerm] = useState('')
@@ -31,7 +30,6 @@ export function FinePolicyCard({ cooperativeId }: { cooperativeId: string }) {
     if (!s) return
     setBanded(s.fineMode === 'BANDED')
     setBands(s.penaltyBands ?? '')
-    setPerShare(Boolean(s.perShare))
     setDays(s.creditConversionDays ? String(s.creditConversionDays) : '')
     setRate(s.creditConversionRatePercent ? String(Number(s.creditConversionRatePercent)) : '')
     setTerm(s.creditConversionTermMonths ? String(s.creditConversionTermMonths) : '')
@@ -47,7 +45,7 @@ export function FinePolicyCard({ cooperativeId }: { cooperativeId: string }) {
         dailyIncrement: s.dailyIncrement,
         graceDays: s.graceDays,
         penaltyBands: bands.trim(),
-        perShare,
+        perShare: true,
         creditConversionDays: days.trim() ? Number(days) : 0,
         creditConversionRatePercent: rate.trim() ? Number(rate) : 0,
         creditConversionTermMonths: term.trim() ? Number(term) : undefined,
@@ -82,10 +80,9 @@ export function FinePolicyCard({ cooperativeId }: { cooperativeId: string }) {
           disabled={!canEdit || !banded}
           fullWidth
         />
-        <FormControlLabel
-          control={<Switch checked={perShare} onChange={(_, v) => setPerShare(v)} disabled={!canEdit} />}
-          label={t('fines.policy.perShare')}
-        />
+        <Alert severity="info" data-testid="fine-per-share-note">
+          {t('fines.policy.perShareAlways')}
+        </Alert>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <TextField
             label={t('fines.policy.conversionDays')}

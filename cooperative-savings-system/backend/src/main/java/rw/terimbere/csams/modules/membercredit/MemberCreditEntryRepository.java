@@ -21,6 +21,8 @@ public interface MemberCreditEntryRepository extends JpaRepository<MemberCreditE
     Optional<MemberCreditEntry> findBySourceAllocationId(UUID sourceAllocationId);
 
     boolean existsByReversesEntryId(UUID reversesEntryId);
+    List<MemberCreditEntry> findBySourceContributionIdOrderByCreatedAtAscIdAsc(UUID sourceContributionId);
+    List<MemberCreditEntry> findByAppliedContributionId(UUID appliedContributionId);
 
     List<MemberCreditEntry> findBySourcePaymentIdAndCooperativeId(UUID sourcePaymentId, UUID cooperativeId);
 

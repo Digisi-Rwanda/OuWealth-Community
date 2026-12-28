@@ -35,6 +35,8 @@ import { LoadingState } from '@/shared/components/LoadingState'
 import type { ContributionPeriodLine } from '@/shared/types/contribution'
 import { formatMoney } from '@/shared/utils/formatMoney'
 import { ObligationDetails } from './ObligationDetails'
+import { AdvanceNote } from './AdvanceNote'
+import { totalPaidOf } from './advanceHelpers'
 import { todayInKigaliIso } from '@/shared/utils/rwandaCooperative'
 import {
   computeOutstandingAmount,
@@ -61,7 +63,8 @@ interface EditableLine extends ContributionPeriodLine {
 function toEditable(line: ContributionPeriodLine): EditableLine {
   return {
     ...line,
-    paidAmountInput: String(line.paidAmount ?? '0'),
+    // the member's whole payment for the month, including any extra carried to the following month
+    paidAmountInput: String(totalPaidOf(line)),
     paymentDateInput: line.paymentDate ?? '',
     paymentReferenceInput: line.paymentReference ?? '',
     notesInput: line.notes ?? '',
@@ -307,6 +310,11 @@ export function MonthlyEntryPanel({ cooperativeId, canWrite }: MonthlyEntryPanel
               helperText={messages.paidAmount}
               slotProps={{ htmlInput: { inputMode: 'decimal' } }}
             />
+            <AdvanceNote
+              expectedAmount={line.expectedAmount}
+              paidInput={contributionEffectivePaid(line.paidAmountInput)}
+              broughtForward={line.advanceBroughtForward}
+            />
             <TextField
               size="small"
               type="date"
@@ -512,8 +520,13 @@ export function MonthlyEntryPanel({ cooperativeId, canWrite }: MonthlyEntryPanel
                           }}
                         />
                       ) : (
-                        formatMoney(line.paidAmount)
+                        formatMoney(totalPaidOf(line))
                       )}
+                      <AdvanceNote
+                        expectedAmount={line.expectedAmount}
+                        paidInput={contributionEffectivePaid(line.paidAmountInput)}
+                        broughtForward={line.advanceBroughtForward}
+                      />
                     </TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap', pt: 2.5 }}>{formatMoney(outstanding)}</TableCell>
                     <TableCell sx={{ pt: 2.25 }}>

@@ -1605,7 +1605,11 @@
       "saved": "Umunsi ntarengwa wabitswe."
     },
     "confirmSaveMessage_one": "Bika impinduka z'umunyamuryango {{count}} ba {{month}}/{{year}}?",
-    "confirmSaveMessage_other": "Bika impinduka z'abanyamuryango {{count}} ba {{month}}/{{year}}?"
+    "confirmSaveMessage_other": "Bika impinduka z'abanyamuryango {{count}} ba {{month}}/{{year}}?",
+    "advance": {
+      "carriedForward": "{{amount}} birenze uku kwezi: bibikiwe umunyamuryango, bizakurwa ku kwezi gutaha",
+      "broughtForward": "Harimo {{amount}} yishyuwe mbere ukwezi gushize"
+    }
   },
   "loans": {
     "selectCooperativeTitle": "Hitamo ikimina",
@@ -2028,7 +2032,8 @@
       "conversionRateHint": "urugero 2: umusanzu utishyuwe uhinduka inguzanyo ya 2% buri kwezi.",
       "saved": "Amabwiriza yo kwishyura bitinze yabitswe",
       "conversionTerm": "Yishyurwa mu mezi",
-      "conversionTermHint": "Igihe cy'inguzanyo ikomoka ku musanzu utishyuwe (ubusanzwe 3)."
+      "conversionTermHint": "Igihe cy'inguzanyo ikomoka ku musanzu utishyuwe (ubusanzwe 3).",
+      "perShareAlways": "Ibihano by'ubukererwe bibarwa buri gihe kuri buri mugabane: ufite imigabane 2 yishyura kabiri."
     }
   },
   "finePayments": {

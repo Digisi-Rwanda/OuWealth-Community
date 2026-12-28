@@ -57,6 +57,10 @@ public class MemberCreditEntry extends BaseEntity {
     @Column(name = "source_allocation_id", updatable = false)
     private UUID sourceAllocationId;
 
+    /** RECEIVED / RECEIPT_REVERSED of an advance: the contribution row that was paid above what its month needed. */
+    @Column(name = "source_contribution_id", updatable = false)
+    private UUID sourceContributionId;
+
     @Column(name = "applied_contribution_id", updatable = false)
     private UUID appliedContributionId;
 

@@ -87,9 +87,8 @@ public class FineSettingsService {
         if (settings.getFineMode() == FineCalculationMode.BANDED && settings.getPenaltyBands() == null) {
             throw new rw.terimbere.csams.shared.exceptions.ValidationException("Penalty bands are required for BANDED mode");
         }
-        if (request.getPerShare() != null) {
-            settings.setPerShare(request.getPerShare());
-        }
+        // late fines are always charged per share; the old per-member choice is no longer offered
+        settings.setPerShare(true);
         if (request.getCreditConversionDays() != null || request.getCreditConversionRatePercent() != null) {
             boolean clear = (request.getCreditConversionDays() != null && request.getCreditConversionDays() <= 0)
                     || (request.getCreditConversionRatePercent() != null && request.getCreditConversionRatePercent().signum() <= 0);

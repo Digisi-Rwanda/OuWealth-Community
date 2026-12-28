@@ -341,7 +341,8 @@ public class FineService {
             } else {
                 total = base;
             }
-            if (settings.isPerShare() && shares > 1) {
+            // late fines are always charged per share: a member holding 2 shares pays twice
+            if (shares > 1) {
                 total = MoneyUtils.scaleForStorage(total.multiply(BigDecimal.valueOf(shares)));
                 base = MoneyUtils.scaleForStorage(base.multiply(BigDecimal.valueOf(shares)));
             }
@@ -882,9 +883,7 @@ public class FineService {
             return;
         }
         BigDecimal target = PenaltyBands.amountFor(settings.getPenaltyBands(), overdueDays);
-        if (settings.isPerShare()) {
-            target = target.multiply(BigDecimal.valueOf(shares));
-        }
+        target = target.multiply(BigDecimal.valueOf(shares));
         BigDecimal scaled = MoneyUtils.scaleForStorage(target);
         for (Fine fine : fineRepository.findBySourceContributionId(contribution.getId())) {
             if (fine.getFineType() == FineType.AUTOMATIC

@@ -61,7 +61,7 @@ public class FineSettings extends BaseEntity {
     /** Multiply the penalty by the shares of the late contribution. */
     @Builder.Default
     @Column(name = "per_share", nullable = false)
-    private boolean perShare = false;
+    private boolean perShare = true;
 
     /** After this many days late, an unpaid contribution is charged {@link #creditConversionRatePercent} a month. */
     @Column(name = "credit_conversion_days")
