@@ -1605,6 +1605,10 @@
       "confirmRequired": "Please confirm before saving.",
       "save": "Save due day",
       "saved": "Due day saved."
+    },
+    "advance": {
+      "carriedForward": "{{amount}} above this month: kept for the member and taken off next month",
+      "broughtForward": "Includes {{amount}} paid in advance last month"
     }
   },
   "loans": {
@@ -2028,7 +2032,8 @@
       "conversionRateHint": "e.g. 2: the unpaid contribution becomes a loan at 2% a month.",
       "saved": "Late payment policy saved",
       "conversionTerm": "Repaid over (months)",
-      "conversionTermHint": "Term of the loan created from the unpaid contribution (default 3)."
+      "conversionTermHint": "Term of the loan created from the unpaid contribution (default 3).",
+      "perShareAlways": "Late fines are always charged per share: a member with 2 shares pays twice the fine."
     }
   },
   "finePayments": {

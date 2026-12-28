@@ -84,6 +84,10 @@ export interface ContributionPeriodLine extends ContributionObligationFields {
   reviewStatus?: string | null
   /** False when the row only reflects the expected default and has never been saved. */
   persisted?: boolean
+  /** Paid above what this month needed, held for the member and carried into the following month. */
+  advanceCarriedForward?: string | number | null
+  /** Part of this month paid from an earlier month's advance. */
+  advanceBroughtForward?: string | number | null
 }
 
 export interface ContributionPeriodGrid {

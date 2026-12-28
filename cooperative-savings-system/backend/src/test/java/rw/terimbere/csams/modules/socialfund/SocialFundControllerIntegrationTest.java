@@ -427,6 +427,7 @@ class SocialFundControllerIntegrationTest {
                                     {
                                       "memberUserId": "%s",
                                       "paidAmount": %s,
+                                      "expectedAmount": %<s,
                                       "paymentDate": "2026-03-10",
                                       "paymentReference": "FUND"
                                     }

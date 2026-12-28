@@ -446,12 +446,14 @@ class PayoutControllerIntegrationTest {
                                     {
                                       "memberUserId": "%s",
                                       "paidAmount": %s,
+                                      "expectedAmount": %<s,
                                       "paymentDate": "2026-01-10",
                                       "paymentReference": "FUND1"
                                     },
                                     {
                                       "memberUserId": "%s",
                                       "paidAmount": %s,
+                                      "expectedAmount": %<s,
                                       "paymentDate": "2026-01-12",
                                       "paymentReference": "FUND2"
                                     }

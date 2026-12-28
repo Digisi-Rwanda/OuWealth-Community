@@ -1091,6 +1091,7 @@ class LoanControllerIntegrationTest {
                                     {
                                       "memberUserId": "%s",
                                       "paidAmount": %s,
+                                      "expectedAmount": %<s,
                                       "paymentDate": "2026-01-10",
                                       "paymentReference": "FUND"
                                     }

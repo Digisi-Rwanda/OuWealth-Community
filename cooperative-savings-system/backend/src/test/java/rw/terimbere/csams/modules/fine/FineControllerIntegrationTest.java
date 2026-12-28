@@ -622,6 +622,7 @@ class FineControllerIntegrationTest {
                                     {
                                       "memberUserId": "%s",
                                       "paidAmount": %s,
+                                      "expectedAmount": %<s,
                                       "paymentDate": "2026-02-10",
                                       "paymentReference": "FUND"
                                     }

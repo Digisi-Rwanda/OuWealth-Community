@@ -59,6 +59,10 @@ public class ContributionResponse {
     private BigDecimal expectedRotatingAmount;
     private BigDecimal expectedRetainedAmount;
     private UUID rotationPeriodId;
+    /** Paid on this month above what it needed, held for the member and carried into the following month(s). */
+    private BigDecimal advanceCarriedForward;
+    /** Part of this month that was paid from an earlier month's advance. */
+    private BigDecimal advanceBroughtForward;
     private Instant createdAt;
     private Instant updatedAt;
 }
