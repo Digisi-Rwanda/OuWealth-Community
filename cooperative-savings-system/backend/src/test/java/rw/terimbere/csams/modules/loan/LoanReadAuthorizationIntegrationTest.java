@@ -335,12 +335,14 @@ class LoanReadAuthorizationIntegrationTest {
                                     {
                                       "memberUserId": "%s",
                                       "paidAmount": 200000.0000,
+                                      "expectedAmount": 200000.0000,
                                       "paymentDate": "2026-01-10",
                                       "paymentReference": "FUNDA"
                                     },
                                     {
                                       "memberUserId": "%s",
                                       "paidAmount": 200000.0000,
+                                      "expectedAmount": 200000.0000,
                                       "paymentDate": "2026-01-10",
                                       "paymentReference": "FUNDB"
                                     }

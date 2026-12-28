@@ -27,10 +27,18 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          {
-            grep -E "Tests run:.*(Failures: [1-9]|Errors: [1-9])" mvn.log | grep -v "^\[INFO\]" | sed 's/.*Tests run/Tests run/' | head -40
-            grep -E "^\[ERROR\]   [A-Za-z]" mvn.log | head -60
-            grep -E "COMPILATION ERROR|\.java:\[[0-9]+" mvn.log | head -20
-          } > failures.txt
+          python3 - <<'PY' > failures.txt
+          import glob, re, xml.etree.ElementTree as ET
+          out = []
+          for f in sorted(glob.glob('target/surefire-reports/TEST-*.xml')):
+              for tc in ET.parse(f).getroot().iter('testcase'):
+                  for kind in ('failure', 'error'):
+                      el = tc.find(kind)
+                      if el is not None:
+                          msg = (el.get('message') or el.get('type') or '').replace('\n', ' ')[:300]
+                          out.append(f"{tc.get('classname','').split('.')[-1]}.{tc.get('name')}: {msg}")
+          print('\n'.join(out[:80]) if out else 'no surefire failures found')
+          PY
+          grep -E "COMPILATION ERROR|\.java:\[[0-9]+" mvn.log | head -20 >> failures.txt || true
           msg=$(sed 's/%/%25/g' failures.txt | awk '{printf "%s%%0A", $0}')
           echo "::error title=Backend test failures::$msg"
